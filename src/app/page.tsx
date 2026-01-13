@@ -1,4 +1,45 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+
 export default function Home() {
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function checkSession() {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (!isMounted) return;
+        if (error) {
+          console.error("Error checking session:", error);
+          setIsLoggedIn(false);
+          return;
+        }
+        setIsLoggedIn(!!data.session);
+      } catch (err) {
+        console.error("Unexpected auth error:", err);
+        if (isMounted) setIsLoggedIn(false);
+      }
+    }
+
+    checkSession();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!isMounted) return;
+      setIsLoggedIn(!!session);
+    });
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-50">
       {/* Top navigation */}
@@ -33,12 +74,28 @@ export default function Home() {
             </a>
           </nav>
 
-          <a
-            href="#apply"
-            className="hidden rounded-full bg-white px-4 py-2 text-xs font-semibold tracking-tight text-slate-950 shadow-sm transition hover:bg-slate-100 md:inline-flex"
-          >
-            Apply for coaching
-          </a>
+          {/* Auth-aware header button */}
+          <div className="hidden items-center gap-3 md:flex">
+            {isLoggedIn === null && (
+              <span className="text-[11px] text-slate-400">Checking status…</span>
+            )}
+            {isLoggedIn === false && (
+              <a
+                href="/login"
+                className="rounded-full bg-white px-4 py-2 text-xs font-semibold tracking-tight text-slate-950 shadow-sm transition hover:bg-slate-100"
+              >
+                Student Login
+              </a>
+            )}
+            {isLoggedIn === true && (
+              <a
+                href="/dashboard"
+                className="rounded-full border border-emerald-400/60 bg-emerald-500/10 px-4 py-2 text-xs font-semibold tracking-tight text-emerald-200 shadow-sm transition hover:bg-emerald-500/20"
+              >
+                Go to Dashboard
+              </a>
+            )}
+          </div>
         </div>
       </header>
 
